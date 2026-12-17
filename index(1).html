@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EcoCity | Smart Navoiy</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#fff;color:#151b18}
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:290px;flex-shrink:0;background:#151b18;color:#fff;padding:22px 18px;overflow-y:auto}
+.logo{font-size:26px;font-weight:bold;color:#fff}.logo span{color:#35b66c}
+.subtitle{font-size:12px;color:#b8c4bc;margin-top:7px}
+.city{margin:26px 0;padding:15px 5px;border-bottom:1px solid #354039;font-size:14px}
+.city small{display:block;color:#aab5ad;margin-top:5px}
+.heading{font-size:10px;color:#9ca99f;font-weight:bold;letter-spacing:1px;margin:24px 0 12px}
+.menu{padding:13px;background:#176b3c;border-radius:8px;color:#fff;font-size:13px}
+.status{display:flex;justify-content:space-between;align-items:center;padding:16px 7px;border-bottom:1px solid #354039;cursor:pointer;font-size:13px}
+.status:hover{background:#26352c}.status small{display:block;color:#aab5ad;font-size:11px;margin-top:5px}.status strong{font-size:17px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px}
+.red{background:#f05259}.yellow{background:#e9b642}.green{background:#35b66c}
+.languages{display:flex;gap:7px;margin-top:12px}
+.languages button{flex:1;padding:10px 3px;background:#26352c;color:white;border:1px solid #435247;border-radius:7px;cursor:pointer}
+.languages button.active{background:#16834b;border-color:#16834b}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff}
+.topbar{height:76px;flex-shrink:0;background:#fff;color:#151b18;border-bottom:1px solid #e8ece9;display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.topbar small{color:#858f88;font-size:12px}.topbar h3{font-size:18px;margin-top:5px}.online{color:#16834b;font-size:12px}
+.mapbox{flex:1;min-height:0;position:relative}
+#map{position:absolute;inset:0;width:100%;height:100%;background:#e7ece8}
+.map-label,.legend,.details{background:#fff;color:#151b18;box-shadow:0 3px 15px #0002;border-radius:10px}
+.map-label{position:absolute;z-index:500;top:15px;left:15px;padding:13px 16px;font-size:12px}
+.map-label strong{margin-left:9px}
+.legend{position:absolute;z-index:500;bottom:18px;left:15px;padding:14px;font-size:12px}
+.legend p{margin-top:8px}
+.details{position:absolute;z-index:600;right:15px;bottom:18px;width:270px;padding:18px;line-height:1.7;display:none}
+.details h3{font-size:16px;margin-bottom:8px}.details .street{font-weight:bold;margin:8px 0;color:#176b3c}
+.details .state{font-weight:bold;margin:8px 0}
+.details button{background:#16834b;color:#fff;border:0;padding:9px 14px;border-radius:7px;cursor:pointer;margin-top:10px}
+@media(max-width:650px){
+.sidebar{width:125px;padding:11px 8px}.logo{font-size:17px}.subtitle{font-size:9px}
+.city{font-size:10px;margin:17px 0}.heading{font-size:8px}.menu{font-size:10px;padding:9px 4px}
+.status{font-size:10px;padding:12px 2px}.status small{font-size:8px}.status strong{font-size:13px}
+.languages{flex-direction:column;gap:5px}.languages button{padding:7px 2px;font-size:10px}
+.topbar{padding:10px}.topbar h3{font-size:14px}.online{font-size:9px}
+.map-label{top:7px;left:7px;padding:9px}.legend{left:7px;bottom:7px;padding:9px}
+.details{width:min(260px,calc(100% - 150px));right:7px;bottom:105px;padding:12px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="logo">🌿 Eco<span>City.</span></div>
+  <div class="subtitle" data-t="subtitle">Toza shahar. Sog‘lom hayot.</div>
+  <div class="city">📍 <span data-t="city">Navoiy shahri</span><small>O‘zbekiston · Navoiy viloyati</small></div>
+  <div class="heading" data-t="monitor">KUZATUV</div>
+  <div class="menu">🗺️ <span data-t="map">Qutilar xaritasi</span></div>
+  <div class="heading" data-t="statuses">CHIQINDI QUTILARI HOLATI</div>
+
+  <div class="status" onclick="filterBins('full')">
+    <div><span class="dot red"></span><span data-t="full">To‘lgan</span><small data-t="fullDesc">Bo‘shatish kerak</small></div><strong>12</strong>
+  </div>
+  <div class="status" onclick="filterBins('half')">
+    <div><span class="dot yellow"></span><span data-t="half">Yarim to‘lgan</span><small data-t="halfDesc">Kuzatish kerak</small></div><strong>11</strong>
+  </div>
+  <div class="status" onclick="filterBins('empty')">
+    <div><span class="dot green"></span><span data-t="empty">Bo‘sh</span><small data-t="emptyDesc">Foydalanish mumkin</small></div><strong>12</strong>
+  </div>
+  <div class="status" onclick="filterBins('all')"><div>🗑️ <span data-t="total">Jami qutilar</span></div><strong>35</strong></div>
+
+  <div class="heading" data-t="language">TILNI TANLANG</div>
+  <div class="languages">
+    <button class="active" onclick="setLang('uz',this)">UZ</button>
+    <button onclick="setLang('ru',this)">RU</button>
+    <button onclick="setLang('en',this)">EN</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div><small>Eco City / Navoiy</small><h3 data-t="mapTitle">Shahar xaritasi</h3></div>
+    <div class="online">● <span data-t="demo">Demo rejimi</span></div>
+  </div>
+  <div class="mapbox">
+    <div id="map"></div>
+    <div class="map-label">📍 Navoiy <strong data-t="allBins">Barcha qutilar</strong> <strong id="visibleCount">35</strong></div>
+    <div class="legend"><b data-t="legend">Belgilar</b>
+      <p><span class="dot red"></span><span data-t="full">To‘lgan</span></p>
+      <p><span class="dot yellow"></span><span data-t="half">Yarim to‘lgan</span></p>
+      <p><span class="dot green"></span><span data-t="empty">Bo‘sh</span></p>
+    </div>
+    <div class="details" id="details">
+      <h3 id="detailTitle">Chiqindi qutisi</h3>
+      <div class="street" id="detailStreet"></div>
+      <div class="state" id="detailStatus"></div>
+      <div id="detailCoordinates"></div>
+      <button onclick="closeDetails()" data-t="close">Yopish</button>
+    </div>
+  </div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const translations={
+uz:{subtitle:"Toza shahar. Sog‘lom hayot.",city:"Navoiy shahri",monitor:"KUZATUV",map:"Qutilar xaritasi",statuses:"CHIQINDI QUTILARI HOLATI",full:"To‘lgan",half:"Yarim to‘lgan",empty:"Bo‘sh",fullDesc:"Bo‘shatish kerak",halfDesc:"Kuzatish kerak",emptyDesc:"Foydalanish mumkin",total:"Jami qutilar",language:"TILNI TANLANG",mapTitle:"Shahar xaritasi",demo:"Demo rejimi",allBins:"Barcha qutilar",legend:"Belgilar",close:"Yopish",bin:"Chiqindi qutisi",status:"Holati",street:"Ko‘cha",fallback:"Navoiy shahri — manzil ma’lumoti",gps:"Koordinatalar"},
+ru:{subtitle:"Чистый город. Здоровая жизнь.",city:"Город Навои",monitor:"МОНИТОРИНГ",map:"Карта контейнеров",statuses:"СОСТОЯНИЕ КОНТЕЙНЕРОВ",full:"Заполнен",half:"Наполовину заполнен",empty:"Пустой",fullDesc:"Требуется очистка",halfDesc:"Требуется наблюдение",emptyDesc:"Можно использовать",total:"Всего контейнеров",language:"ВЫБЕРИТЕ ЯЗЫК",mapTitle:"Карта города",demo:"Демо режим",allBins:"Все контейнеры",legend:"Обозначения",close:"Закрыть",bin:"Мусорный контейнер",status:"Состояние",street:"Улица",fallback:"Город Навои — данные об адресе",gps:"Координаты"},
+en:{subtitle:"Clean city. Healthy life.",city:"Navoi city",monitor:"MONITORING",map:"Bin map",statuses:"BIN STATUS",full:"Full",half:"Half full",empty:"Empty",fullDesc:"Needs collection",halfDesc:"Needs monitoring",emptyDesc:"Available for use",total:"Total bins",language:"SELECT LANGUAGE",mapTitle:"City map",demo:"Demo mode",allBins:"All bins",legend:"Legend",close:"Close",bin:"Waste bin",status:"Status",street:"Street",fallback:"Navoi city — address information",gps:"Coordinates"}
+};
+let lang='uz',selectedBin=null;
+const positions=[
+[40.108,65.367],[40.111,65.376],[40.105,65.382],[40.100,65.374],[40.096,65.368],
+[40.114,65.384],[40.119,65.371],[40.091,65.378],[40.103,65.360],[40.107,65.389],
+[40.095,65.389],[40.116,65.360],[40.101,65.395],[40.087,65.370],[40.122,65.380],
+[40.109,65.352],[40.099,65.356],[40.093,65.398],[40.116,65.393],[40.083,65.383],
+[40.104,65.402],[40.127,65.368],[40.080,65.369],[40.112,65.401],[40.090,65.357],
+[40.125,65.390],[40.078,65.390],[40.118,65.347],[40.098,65.410],[40.086,65.402],
+[40.130,65.380],[40.075,65.375],[40.107,65.415],[40.121,65.405],[40.082,65.355]
+];
+const bins=positions.map((position,i)=>({id:i+1,position,status:i<12?'full':i<23?'half':'empty',street:null}));
+const colors={full:'#f05259',half:'#e9b642',empty:'#35b66c'};
+const map=L.map('map').setView([40.1039,65.3737],14);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+let markers=[];
+function setLang(language,button){
+ lang=language;
+ document.querySelectorAll('.languages button').forEach(b=>b.classList.remove('active'));
+ button.classList.add('active');
+ document.querySelectorAll('[data-t]').forEach(el=>{const k=el.dataset.t;if(translations[lang][k])el.textContent=translations[lang][k]});
+ if(selectedBin)renderDetails(selectedBin);
+}
+function renderDetails(bin){
+ const t=translations[lang];
+ document.getElementById('details').style.display='block';
+ document.getElementById('detailTitle').textContent='🗑️ '+t.bin+' #'+bin.id;
+ document.getElementById('detailStatus').textContent=t.status+': '+t[bin.status];
+ document.getElementById('detailStreet').textContent=t.street+': '+(bin.street||t.fallback);
+ document.getElementById('detailCoordinates').textContent=t.gps+': '+bin.position.join(', ');
+}
+async function showDetails(bin){
+ selectedBin=bin;renderDetails(bin);
+ if(bin.street!==null)return;
+ bin.street=''; // Takroriy so‘rov yuborilishining oldini oladi
+ try{
+  const url=`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${bin.position[0]}&lon=${bin.position[1]}&zoom=18&addressdetails=1`;
+  const response=await fetch(url,{headers:{'Accept-Language':lang}});
+  if(!response.ok)throw new Error('Address lookup failed');
+  const data=await response.json(),a=data.address||{};
+  bin.street=a.road||a.pedestrian||a.residential||a.footway||a.neighbourhood||a.suburb||null;
+ }catch(e){bin.street=null;}
+ if(selectedBin===bin)renderDetails(bin);
+}
+function closeDetails(){document.getElementById('details').style.display='none';selectedBin=null;}
+function filterBins(type='all'){
+ markers.forEach(m=>map.removeLayer(m));markers=[];
+ let count=0;
+ bins.forEach(bin=>{
+  if(type!=='all'&&bin.status!==type)return;
+  count++;
+  const marker=L.circleMarker(bin.position,{radius:9,color:'#fff',weight:2,fillColor:colors[bin.status],fillOpacity:1}).addTo(map);
+  marker.bindTooltip('Quti #'+bin.id);
+  marker.on('click',()=>showDetails(bin));
+  markers.push(marker);
+ });
+ document.getElementById('visibleCount').textContent=count;
+}
+filterBins('all');
+setTimeout(()=>map.invalidateSize(true),500);
+window.addEventListener('resize',()=>map.invalidateSize());
+</script>
+</body>
+</html>
